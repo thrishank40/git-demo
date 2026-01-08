@@ -41,6 +41,10 @@ CONFIG_WATCH="${PROJECT_ROOT}/config/wallet/bch_watch.toml"
 CONFIG_KEYGEN="${PROJECT_ROOT}/config/wallet/bch_keygen.toml"
 CONFIG_SIGN1="${PROJECT_ROOT}/config/wallet/bch_sign1.toml"
 CONFIG_SIGN2="${PROJECT_ROOT}/config/wallet/bch_sign2.toml"
+CONFIG_ACCOUNT="${PROJECT_ROOT}/config/wallet/account_e2e.toml"
+
+# Export account config path for keygen to load multisig configuration
+export BCH_ACCOUNT_CONF="${CONFIG_ACCOUNT}"
 
 ###############################################################################
 # Cleanup Functions
@@ -85,6 +89,10 @@ full_reset() {
 
     log_info "Stopping database container..."
     docker compose -f compose.yaml down -v 2>/dev/null || true
+
+    # Remove database volume to ensure clean state
+    log_info "Removing database volume..."
+    docker volume rm go-crypto-wallet_wallet-db 2>/dev/null || true
 
     # Clean data files
     clean_data_files
@@ -321,9 +329,9 @@ generate_test_utxos() {
 
     log_info "Reading payment address from exported file..."
     # Get first payment address from the exported CSV file
-    # CSV format: coin,account,P2PKH,P2SH-segwit,bech32,taproot,pubkey,,index
-    # For BCH, use field 3 (P2PKH/cashaddr format)
-    payment_address=$(grep -v '^#' "${address_payment}" 2>/dev/null | head -n1 | cut -d',' -f3)
+    # CSV format: coin,account,P2PKH,P2SH-segwit,bech32,taproot,pubkey,multisigAddress,index
+    # Payment account is a multisig account, so use field 8 (multisig address)
+    payment_address=$(grep -v '^#' "${address_payment}" 2>/dev/null | head -n1 | cut -d',' -f8)
 
     if [ -z "$payment_address" ]; then
         log_error "Failed to extract payment address from ${address_payment}"
